@@ -1,0 +1,50 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Toàn Thắng GPS account",
+        "description": "Enter your account and password for gps.toanthangjsc.vn.",
+        "data": {
+          "username": "Username",
+          "password": "Password",
+          "scan_interval": "Update interval (minutes)"
+        },
+        "data_description": {
+          "scan_interval": "How often to fetch new location data, from 1 minute up to 240 minutes (4 hours)."
+        }
+      },
+      "devices": {
+        "title": "Choose devices to sync",
+        "description": "Choose which vehicles (motorbikes, cars) to sync into Home Assistant. Default: all selected.",
+        "data": {
+          "devices": "Devices"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to the Toàn Thắng GPS server. Please try again.",
+      "invalid_auth": "Invalid username or password.",
+      "unknown": "Unknown error. Please try again.",
+      "empty": "This account has no devices.",
+      "no_devices_selected": "Please select at least one device."
+    },
+    "abort": {
+      "already_configured": "This account is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Update options",
+        "data": {
+          "scan_interval": "Update interval (minutes)",
+          "devices": "Devices to sync"
+        },
+        "data_description": {
+          "scan_interval": "How often to fetch new location data, from 1 minute up to 240 minutes (4 hours).",
+          "devices": "The list of vehicles to sync."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "codeowners": [
+    "@mkbyme"
+  ],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/mkbyme/ha-toanthanggps-com",
+  "domain": "toanthang_gps",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/mkbyme/ha-toanthanggps-com/issues",
+  "name": "Toàn Thắng GPS",
+  "requirements": [],
+  "version": "1.0.0"
+}
