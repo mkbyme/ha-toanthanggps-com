@@ -9,7 +9,7 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_DEVICE_MANUFACTURER, CONF_DEVICE_MODEL, DOMAIN, ID_VEHICLE_STATUS, STATUS_MOVING
+from .const import CONF_DEVICE_MANUFACTURER, CONF_DEVICE_MODEL, DOMAIN
 from .device import ToanThangGpsAccount
 from .types import TOANTHANG_GPS_SENSORS, ToanThangGpsSensorEntityDescription
 
@@ -61,19 +61,17 @@ class ToanThangGpsSensor(CoordinatorEntity, SensorEntity):
         if vehicle is None:
             return None
 
-        if self.entity_description.dynamic_icon:
-            self._attr_icon = (
-                "mdi:car" if str(vehicle.get("Status")) == STATUS_MOVING else "mdi:car-off"
-            )
+        if self.entity_description.icon_fn:
+            self._attr_icon = self.entity_description.icon_fn(vehicle)
 
         return self.entity_description.value_fn(vehicle)
 
     @property
     def extra_state_attributes(self) -> dict | None:
         vehicle = self._vehicle
-        if vehicle is None or self.entity_description.key != ID_VEHICLE_STATUS:
+        if vehicle is None or self.entity_description.attributes_fn is None:
             return None
-        return {"status_code": vehicle.get("Status"), "time_stop": vehicle.get("TimeStop")}
+        return self.entity_description.attributes_fn(vehicle)
 
     @property
     def device_info(self) -> DeviceInfo:

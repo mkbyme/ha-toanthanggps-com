@@ -25,12 +25,26 @@ Entity ID có dạng `sensor.{id_thiet_bi}_{key}` (viết thường).
 | `run_mile` | Quãng đường xe đã đi trong ngày (reset mỗi ngày) | km |
 | `vehicle_status` | Trạng thái văn bản của xe (VD: "Dừng 07h21' 58\"") ★ | — |
 | `latest_update` | Thời điểm Home Assistant lấy dữ liệu thành công gần nhất | — |
+| `speed` | Tốc độ tức thời | km/h |
+| `engine_status` | Trạng thái động cơ, lấy nguyên văn bản từ API (VD: "Tắt máy") ★ | — |
+| `relay_status` | Trạng thái relay ngắt/mở động cơ từ xa ("Bật" / "Tắt") ★ | — |
+| `power_supply` | Điện áp nguồn cấp cho thiết bị, giữ 2 chữ số thập phân (VD: 11.55) | V |
+| `device_time` | Thời điểm thiết bị GPS gửi dữ liệu lần cuối (khác với `latest_update`, là thời điểm HA lấy dữ liệu) | — |
+| `engine_off_count` | Số lần tắt máy | — |
+| `continuous_run_time` | Thời gian chạy liên tục | — |
+| `stop_count` | Số lần dừng xe | — |
+| `speed_violation_count` | Số lần vượt tốc độ | — |
+| `status_color` | Màu trạng thái do hệ thống Toàn Thắng gán cho xe | — |
 
 > ★ Sensor có **attributes mở rộng** — xem chi tiết bên dưới.
 
 ### Attributes mở rộng
 
 **`vehicle_status`**: `status_code` (0 = dừng, 1 = đang di chuyển — sensor cũng tự đổi icon `mdi:car`/`mdi:car-off` theo giá trị này), `time_stop` (thời gian đã dừng tại vị trí hiện tại).
+
+**`engine_status`**: `engine_on` (0 = tắt, 1 = đang mở — sensor cũng tự đổi icon `mdi:engine`/`mdi:engine-off` theo giá trị này).
+
+**`relay_status`**: `relay_code` (0 = tắt, 1 = bật — sensor cũng tự đổi icon `mdi:electric-switch`/`mdi:electric-switch-closed` theo giá trị này). Relay này dùng để bật/tắt động cơ từ xa (chống trộm).
 
 ### Entity vị trí (device_tracker)
 

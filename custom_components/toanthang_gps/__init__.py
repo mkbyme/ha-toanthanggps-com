@@ -20,7 +20,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {"account": account}
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(async_reload_entry))
+    entry.async_on_unload(entry.add_update_listener(async_update_listener))
     return True
 
 
@@ -32,7 +32,12 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return unload_ok
 
 
-async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload config entry."""
-    await async_unload_entry(hass, entry)
-    await async_setup_entry(hass, entry)
+async def async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Options changed (scan interval / device list) - reload via HA's own
+    reload machinery so entry.state transitions correctly (NOT_LOADED ->
+    SETUP_IN_PROGRESS). Calling this integration's async_setup_entry /
+    async_unload_entry directly instead leaves entry.state stuck at LOADED,
+    which makes the coordinator's async_config_entry_first_refresh() raise
+    ConfigEntryError.
+    """
+    await hass.config_entries.async_reload(entry.entry_id)

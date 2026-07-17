@@ -6,12 +6,12 @@ CheckLogin` to validate the username/password against that session, then
 scrape the numeric `hidUserID` out of the (now-authenticated) home page's
 HTML. The resulting `session_id`/`user_id` are cached in the config entry.
 
-`VehicleList` and `GeoCodingByUser` - the two calls made on every coordinator
-update - do not actually validate that session server-side (observed
-empirically against this vendor's backend), so `request_update()` simply
-replays the cached session_id/user_id. There is no refresh-on-expiry loop
-here; if the vendor ever starts enforcing the session, re-running the config
-flow is the only recovery path.
+`VehicleList`, `GeoCodingByUser`, and `VehicleStatus` - the calls made on every
+coordinator update - do not actually validate that session server-side
+(observed empirically against this vendor's backend), so `request_update()`
+simply replays the cached session_id/user_id. There is no refresh-on-expiry
+loop here; if the vendor ever starts enforcing the session, re-running the
+config flow is the only recovery path.
 """
 
 from __future__ import annotations
@@ -38,6 +38,7 @@ from .const import (
     URL_HOME,
     URL_LOGIN_PAGE,
     URL_VEHICLE_LIST,
+    URL_VEHICLE_STATUS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -50,6 +51,16 @@ _BASE_HEADERS = {"User-Agent": _USER_AGENT}
 _JSON_HEADERS = {**_BASE_HEADERS, "Content-Type": "application/json; charset=UTF-8"}
 
 _USER_ID_RE = re.compile(r'id="hidUserID"[^>]*value="([^"]*)"')
+
+
+def _parse_device_time(stime: str | None) -> datetime | None:
+    """Parse VehicleStatus's `stime` ("HH:MM:SS D/M/YYYY", device-local) into a datetime."""
+    if not stime:
+        return None
+    try:
+        return datetime.strptime(stime, "%H:%M:%S %d/%m/%Y").astimezone()
+    except ValueError:
+        return None
 
 
 class ToanThangGpsApi:
@@ -181,13 +192,35 @@ class ToanThangGpsApi:
             return None
         return data.get("Result")
 
+    async def get_vehicle_status(
+        self, session_id: str, veh_id: str, server_ip: str | None
+    ) -> dict[str, Any] | None:
+        """`POST VehicleStatus` (mobile domain) - per-device detail (engine/power/odometer
+        counters). Like `VehicleList`/`GeoCodingByUser`, doesn't actually enforce the
+        session server-side; `server_ip` is `ServerIp` from that device's `VehicleList`
+        entry, which rarely changes.
+        """
+        try:
+            resp = await self._session.post(
+                URL_VEHICLE_STATUS,
+                json={"VehID": veh_id, "Show_Output": 0, "ServerIp": server_ip},
+                headers=_JSON_HEADERS,
+                cookies={"ASP.NET_SessionId": session_id},
+            )
+            data = await resp.json(content_type=None)
+        except Exception as e:
+            _LOGGER.error("VehicleStatus connection error: %s", e)
+            return None
+
+        return data.get("d")
+
     async def request_update(
         self, session_id: str, user_id: str, device_ids: list[str]
     ) -> dict[str, Any]:
-        """Fetch the vehicle list and geocode the selected devices' locations.
+        """Fetch the vehicle list, geocode, and per-device detail for the selected devices.
 
-        Only calls `VehicleList` + `GeoCodingByUser` with the cached
-        session_id/user_id - never re-runs `login()`, see module docstring.
+        Only calls `VehicleList` + `GeoCodingByUser` + `VehicleStatus` with the
+        cached session_id/user_id - never re-runs `login()`, see module docstring.
         """
         vehicle_result = await self.get_vehicle_list(session_id, user_id)
         if vehicle_result["status"] != CONF_SUCCESS:
@@ -205,6 +238,22 @@ class ToanThangGpsApi:
             vehicle["Address"] = await self.geocode(
                 user_id, vehicle.get("Latitude"), vehicle.get("Longitude")
             )
+
+            detail = await self.get_vehicle_status(
+                session_id, vehicle.get("Id"), vehicle.get("ServerIp")
+            )
+            if detail:
+                vehicle["EngineOffCount"] = detail.get("tatMay")
+                vehicle["ContinuousRunTime"] = detail.get("chayLienTuc")
+                vehicle["StatusColor"] = detail.get("color")
+                vehicle["StopCount"] = detail.get("dungXe")
+                vehicle["SpeedViolationCount"] = detail.get("vuotTocDo")
+                vehicle["PowerStatusText"] = detail.get("PowerStatus")
+                vehicle["PowerSupply"] = detail.get("PowerSupply")
+                vehicle["EngineOn"] = detail.get("Power")
+                vehicle["Relay"] = detail.get("Relay")
+                vehicle["DeviceTime"] = _parse_device_time(detail.get("stime"))
+
             vehicle["LatestUpdate"] = datetime.now().astimezone()
 
         return {"status": CONF_SUCCESS, "data": vehicles}
