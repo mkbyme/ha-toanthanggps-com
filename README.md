@@ -15,6 +15,8 @@ Integration này lấy dữ liệu định vị (mô tô, ô tô) từ cổng qu
 6. **Chu kỳ cập nhật tùy chỉnh** từ 1 phút đến 4 giờ, mặc định **5 phút** — nhanh hơn nhiều so với các integration hóa đơn điện/nước vì đây là dữ liệu vị trí trực tiếp.
 7. Có thể đổi chu kỳ cập nhật và danh sách thiết bị đồng bộ sau khi cài đặt mà không cần xóa integration.
 8. Chỉ đăng nhập **một lần duy nhất** lúc thiết lập — các lần cập nhật sau chỉ lấy danh sách thiết bị + geocode vị trí, không tốn thêm lượt đăng nhập.
+9. Số lần **dừng xe / tắt mở máy / vượt tốc độ** lấy từ báo cáo tổng hợp trong ngày (00:00 → 23:59) của hệ thống Toàn Thắng — số liệu chính xác, không còn luôn báo về 0 như API chi tiết cũ.
+10. Bỏ qua việc gọi lại API tra địa chỉ (geocode) nếu vị trí xe chưa thay đổi so với lần cập nhật trước, giảm số lượng request không cần thiết.
 
 ### Sensors được tạo
 
@@ -30,10 +32,10 @@ Entity ID có dạng `sensor.{id_thiet_bi}_{key}` (viết thường).
 | `relay_status` | Trạng thái relay ngắt/mở động cơ từ xa ("Bật" / "Tắt") ★ | — |
 | `power_supply` | Điện áp nguồn cấp cho thiết bị, giữ 2 chữ số thập phân (VD: 11.55) | V |
 | `device_time` | Thời điểm thiết bị GPS gửi dữ liệu lần cuối (khác với `latest_update`, là thời điểm HA lấy dữ liệu) | — |
-| `engine_off_count` | Số lần tắt máy | — |
+| `engine_off_count` | Số lần bật/tắt máy trong ngày (báo cáo tổng hợp) | — |
 | `continuous_run_time` | Thời gian chạy liên tục | — |
-| `stop_count` | Số lần dừng xe | — |
-| `speed_violation_count` | Số lần vượt tốc độ | — |
+| `stop_count` | Số lần dừng xe trong ngày (báo cáo tổng hợp) | — |
+| `speed_violation_count` | Số lần vượt tốc độ trong ngày (báo cáo tổng hợp) | — |
 | `status_color` | Màu trạng thái do hệ thống Toàn Thắng gán cho xe | — |
 
 > ★ Sensor có **attributes mở rộng** — xem chi tiết bên dưới.

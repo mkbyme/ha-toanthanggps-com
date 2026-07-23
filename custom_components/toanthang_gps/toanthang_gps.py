@@ -37,6 +37,7 @@ from .const import (
     URL_CHECK_LOGIN,
     URL_HOME,
     URL_LOGIN_PAGE,
+    URL_REPORT_SUMMARY,
     URL_VEHICLE_LIST,
     URL_VEHICLE_STATUS,
 )
@@ -63,6 +64,11 @@ def _parse_device_time(stime: str | None) -> datetime | None:
         return None
 
 
+def _report_datetime(day: datetime, time_str: str) -> str:
+    """Format a BaoCaoTongHop start/endTime: "Y-M-D HH:MM:SS", no zero-padding on M/D."""
+    return f"{day.year}-{day.month}-{day.day} {time_str}"
+
+
 class ToanThangGpsApi:
     """Client for the gps.toanthangjsc.vn / m.toanthangjsc.vn / dinhvigps.net API."""
 
@@ -73,6 +79,9 @@ class ToanThangGpsApi:
             if is_new_session
             else async_get_clientsession(hass)
         )
+        # device_id -> (last Latitude, last Longitude, last resolved Address).
+        # Lets request_update() skip GeoCodingByUser when a vehicle hasn't moved.
+        self._geo_cache: dict[str, tuple[Any, Any, str | None]] = {}
 
     async def _get_session_id(self) -> str | None:
         """`GET Login.aspx` and pull `ASP.NET_SessionId` out of the response cookies."""
@@ -214,13 +223,56 @@ class ToanThangGpsApi:
 
         return data.get("d")
 
+    async def get_report_summary(
+        self, session_id: str, own_no: str, cph: str
+    ) -> dict[str, Any] | None:
+        """`POST BaoCaoTongHop.aspx/Get` (mobile domain) - today's (00:00:00 ->
+        23:59:59) aggregated counters for one vehicle: speed violations, stops,
+        engine on/off toggles. Used instead of `VehicleStatus`'s `vuotTocDo`/
+        `dungXe`/`tatMay`, which the vendor always reports as zero.
+        """
+        today = datetime.now()
+        try:
+            resp = await self._session.post(
+                URL_REPORT_SUMMARY,
+                json={
+                    "OwnNo": own_no,
+                    "startTime": _report_datetime(today, "00:00:00"),
+                    "endTime": _report_datetime(today, "23:59:59"),
+                    "Cph": cph,
+                },
+                headers=_JSON_HEADERS,
+                cookies={"ASP.NET_SessionId": session_id},
+            )
+            data = await resp.json(content_type=None)
+        except Exception as e:
+            _LOGGER.error("BaoCaoTongHop connection error: %s", e)
+            return None
+
+        rows = data.get("d") or []
+        return rows[0] if rows else None
+
+    async def _geocode_cached(
+        self, device_id: str, user_id: str, lat: Any, lng: Any
+    ) -> str | None:
+        """`geocode()`, skipped if this vehicle's lat/lng hasn't moved since last cycle."""
+        cached = self._geo_cache.get(device_id)
+        if cached and cached[0] == lat and cached[1] == lng and cached[2] is not None:
+            return cached[2]
+
+        address = await self.geocode(user_id, lat, lng)
+        self._geo_cache[device_id] = (lat, lng, address)
+        return address
+
     async def request_update(
         self, session_id: str, user_id: str, device_ids: list[str]
     ) -> dict[str, Any]:
-        """Fetch the vehicle list, geocode, and per-device detail for the selected devices.
+        """Fetch the vehicle list, geocode, per-device detail, and today's report
+        summary for the selected devices.
 
-        Only calls `VehicleList` + `GeoCodingByUser` + `VehicleStatus` with the
-        cached session_id/user_id - never re-runs `login()`, see module docstring.
+        Only calls `VehicleList` + `GeoCodingByUser` + `VehicleStatus` +
+        `BaoCaoTongHop` with the cached session_id/user_id - never re-runs
+        `login()`, see module docstring.
         """
         vehicle_result = await self.get_vehicle_list(session_id, user_id)
         if vehicle_result["status"] != CONF_SUCCESS:
@@ -234,25 +286,30 @@ class ToanThangGpsApi:
         if not vehicles:
             return {"status": CONF_EMPTY}
 
-        for vehicle in vehicles.values():
-            vehicle["Address"] = await self.geocode(
-                user_id, vehicle.get("Latitude"), vehicle.get("Longitude")
+        for device_id, vehicle in vehicles.items():
+            vehicle["Address"] = await self._geocode_cached(
+                device_id, user_id, vehicle.get("Latitude"), vehicle.get("Longitude")
             )
 
             detail = await self.get_vehicle_status(
                 session_id, vehicle.get("Id"), vehicle.get("ServerIp")
             )
             if detail:
-                vehicle["EngineOffCount"] = detail.get("tatMay")
                 vehicle["ContinuousRunTime"] = detail.get("chayLienTuc")
                 vehicle["StatusColor"] = detail.get("color")
-                vehicle["StopCount"] = detail.get("dungXe")
-                vehicle["SpeedViolationCount"] = detail.get("vuotTocDo")
                 vehicle["PowerStatusText"] = detail.get("PowerStatus")
                 vehicle["PowerSupply"] = detail.get("PowerSupply")
                 vehicle["EngineOn"] = detail.get("Power")
                 vehicle["Relay"] = detail.get("Relay")
                 vehicle["DeviceTime"] = _parse_device_time(detail.get("stime"))
+
+            report = await self.get_report_summary(
+                session_id, vehicle.get("OwnNo"), vehicle.get("Cph")
+            )
+            if report:
+                vehicle["SpeedViolationCount"] = report.get("Qua_toc_do")
+                vehicle["StopCount"] = report.get("Dung_do")
+                vehicle["EngineOffCount"] = report.get("Bat_tat_may")
 
             vehicle["LatestUpdate"] = datetime.now().astimezone()
 

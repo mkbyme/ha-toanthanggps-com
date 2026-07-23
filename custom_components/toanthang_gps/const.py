@@ -13,6 +13,7 @@ URL_CHECK_LOGIN = f"{BASE_URL}/Login.aspx/CheckLogin"
 URL_HOME = f"{BASE_URL}/"
 URL_VEHICLE_LIST = f"{MOBILE_URL}/Default.aspx/VehicleList"
 URL_VEHICLE_STATUS = f"{MOBILE_URL}/Detail.aspx/VehicleStatus"
+URL_REPORT_SUMMARY = f"{MOBILE_URL}/report/BaoCaoTongHop.aspx/Get"
 
 CONF_USERNAME = "username"
 CONF_PASSWORD = "password"
